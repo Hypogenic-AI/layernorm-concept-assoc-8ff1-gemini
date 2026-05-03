@@ -1,0 +1,21 @@
+[project]
+name = "research-workspace"
+version = "0.1.0"
+description = "Research workspace for experiments"
+requires-python = ">=3.10"
+dependencies = [
+    "pypdf",
+    "requests",
+    "arxiv",
+    "datasets",
+    "pandas",
+    "matplotlib",
+    "seaborn",
+    "torch>=2.11.0",
+    "transformers>=5.7.0",
+    "scipy>=1.15.3",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

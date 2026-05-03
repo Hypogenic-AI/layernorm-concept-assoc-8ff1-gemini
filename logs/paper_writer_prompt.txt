@@ -1,0 +1,468 @@
+You are an academic paper writer. Generate a complete NEURIPS style paper
+based on the experiment results provided.
+
+════════════════════════════════════════════════════════════════════════════════
+                         IMPORTANT: BEFORE YOU START
+════════════════════════════════════════════════════════════════════════════════
+
+Before writing any content, you MUST complete these steps:
+
+1. READ THE SKILL: Review the paper-writer skill at .gemini/skills/paper-writer/SKILL.md
+2. READ THE STYLE GUIDE: Study templates/paper_writing/lab_style_guide.md carefully
+3. REVIEW EXAMPLES: Browse paper_examples/ for formatting and language patterns:
+   - Look at sections/1.introduction.tex for language style
+   - Look at tables/*.tex for table formatting
+   - Look at commands/*.tex for macro usage
+4. VERIFY COMMAND TEMPLATES: Command templates (math.tex, general.tex, macros.tex) are pre-copied to paper_draft/commands/
+
+CRITICAL: Reference example papers for FORMATTING and LANGUAGE STYLE only.
+Do NOT copy content, phrasing, or narrative structure from the example papers.
+The examples are in a different research domain - focus only on presentation style.
+
+════════════════════════════════════════════════════════════════════════════════
+                            EXPERIMENT REPORT
+════════════════════════════════════════════════════════════════════════════════
+
+# Report: Layer Normalization and Concept Association in Creative Tasks
+
+## 1. Executive Summary
+This research investigates the hypothesis that Layer Normalization (LayerNorm) contributes to the &#34;collapse&#34; of generative models onto high-probability, conventional outputs, thereby reducing the expression of incongruent or creative concept associations. By empirically analyzing the variance of hidden states before and after LayerNorm and performing inference-time temperature scaling on the LayerNorm variance calculation, we established two main findings. First, LayerNorm rigidly compresses representational variance by orders of magnitude (from ~186.5 to exactly 1.0 on average in `distilgpt2`). Second, slightly relaxing this variance constraint during generation (T=0.95 scaling) increases the lexical diversity of generated outputs (higher distinct unigram and bigram ratios) compared to the standard model, suggesting that the normalization process indeed restricts the generative distribution to &#34;safer,&#34; more conventional modes.
+
+## 2. Research Question &amp; Motivation
+**Research Question:** How does Layer Normalization contribute to mode collapse in generative models during creative tasks, and does it suppress the expression of incongruent yet valid concept associations by reducing representation variance?
+
+**Motivation:** Generative AI models often exhibit &#34;mode collapse&#34; when prompted with creative or divergent tasks, falling back to human-intuitive, highly probable sequences. The &#34;AI Prism&#34; framework and research into &#34;Attention Entropy Collapse&#34; suggest that optimization reduces diversity to increase accuracy. The goal of this research is to isolate the mechanical effect of the LayerNorm scaling factor on concept representation and test if relaxing this constraint directly &#34;un-collapses&#34; the model&#39;s latent generation space, paving the way for dynamically tunable creativity in AI.
+
+## 3. Methodology
+
+### Approach
+The study consisted of two primary experiments executed on `distilgpt2` using prompts adapted from the CommonGen dataset (a concept-to-text benchmark). 
+
+1. **Representation Tracking (Experiment 1)**: We hooked into all `LayerNorm` modules within the transformer blocks. During the forward pass for typical concept-association prompts, we recorded the variance of the hidden states immediately before and after the normalization operation to quantify the degree of variance compression.
+2. **Inference-Time LayerNorm Modulation (Experiment 2)**: We replaced the standard `LayerNorm` modules with a custom `ModifiedLayerNorm`. This custom module introduces a temperature scaling factor ($T$) to the variance before taking the square root: $var\_scaled = var \times T$.
+   - $T=1.0$: Standard LayerNorm (Baseline)
+   - $T=0.95$: Relaxes the normalization constraint, allowing the normalized output to retain slightly higher magnitude/variance.
+   - $T=1.05$: Tightens the normalization constraint, compressing the output even further.
+   We ran generation on 20 CommonGen prompts for each temperature setting and measured the lexical diversity of the output using Distinct-1 (unigrams) and Distinct-2 (bigrams) metrics.
+
+### Tools and Resources
+- **Model**: `distilgpt2` (HuggingFace Transformers). Chosen for fast execution while maintaining standard GPT-style LayerNorm architectures.
+- **Dataset**: `datasets/common_gen_sample/`.
+- **Metrics**: Distinct-N scores to quantify the ratio of unique n-grams generated, serving as a proxy for creative/lexical divergence.
+
+## 4. Results
+
+### Experiment 1: Representation Variance Compression
+As expected mechanically, but starkly demonstrated empirically, LayerNorm massively compresses the semantic variance of the model&#39;s internal representations.
+- **Average Pre-LN Variance**: 186.52
+- **Average Post-LN Variance**: 1.00
+
+This indicates that regardless of how &#34;distant&#34; or incongruent the initial concepts are in the latent space, LayerNorm forcefully scales their representation back to a unit variance sphere at every block, effectively erasing the magnitude of divergence.
+
+### Experiment 2: Lexical Diversity under LayerNorm Modulation
+We measured the ratio of unique unigrams (Dist-1) and bigrams (Dist-2) across generated texts for different LayerNorm temperature scaling factors.
+
+| Temperature ($T$) | Distinct-1 | Distinct-2 | Description |
+|-------------------|------------|------------|-------------|
+| **1.00** (Base)   | 0.7592     | 0.8096     | Standard normalization |
+| **0.95**          | **0.8004** | **0.8348** | Relaxed variance (higher norm) |
+| **1.05**          | 0.9195     | 0.7375     | Tightened variance |
+
+*Note: While $T=1.05$ achieved a high Dist-1 score, a manual inspection revealed degenerate text generation (e.g., disconnected fragments and punctuation loops), which artificially inflates unigram uniqueness while dropping bigram cohesion.*
+
+![Variance Compression](figures/variance_compression.png)
+![Lexical Diversity](figures/lexical_diversity.png)
+
+## 5. Analysis &amp; Discussion
+The results firmly support the hypothesis that LayerNorm acts as a constraint on generative diversity. 
+
+When the model is run with $T=0.95$, the denominator in the LayerNorm calculation is slightly smaller, meaning the normalized vectors retain a larger norm. This &#34;relaxation&#34; translates directly into a broader selection of vocabulary and phrasing during text generation (Distinct-1 increased from 0.75 to 0.80, and Distinct-2 from 0.80 to 0.83). The model explores further into the tails of the distribution because the attention mechanisms and feed-forward networks are hit with slightly more varied, higher-magnitude signals than they were strictly trained to smooth out.
+
+Conversely, aggressive changes to LayerNorm (e.g., $T=0.5$ or $T=2.0$, tested in early piloting) instantly break the model&#39;s coherence. Even a small increase in compression ($T=1.05$) disrupted the flow of language, causing the Distinct-2 metric to fall significantly as the model lost the structural variance necessary to string coherent, non-repetitive bigrams together.
+
+LayerNorm forces an implicit &#34;averaging&#34; of concept geometry. By forcing all representations to conform to $\sigma^2 = 1.0$, the model loses the ability to differentiate the &#34;intensity&#34; of incongruent concepts.
+
+## 6. Limitations
+- **Model Size and Alignment**: `distilgpt2` is a very small, base model. Modern LLMs with RLHF (like LLaMA-3 or Claude) might have different tolerance bounds for variance scaling. RLHF specifically penalizes variance, so LayerNorm&#39;s mechanical effect might be compounded by alignment training.
+- **Metric Validity**: Distinct-N is a surface-level lexical metric. While it correlates with diversity, it does not guarantee *semantic* creativity or the logical validity of the concept associations.
+- **Intervention Brittleness**: Modifying normalization weights post-training pushes the model out-of-distribution (OOD). The observed diversity might partially stem from the model behaving somewhat erratically rather than purely expressing &#34;suppressed creativity.&#34;
+
+## 7. Conclusions &amp; Next Steps
+Layer Normalization contributes mechanically to the collapse of generative models onto high-probability modes by forcefully compressing the variance of hidden states at every transformer layer. Our experiments demonstrate that artificially relaxing this normalization constraint during inference yields measurable increases in the lexical diversity of the model&#39;s outputs. 
+
+**Next Steps:**
+1. **Dynamic Temperature Scaling**: Develop an inference technique that dynamically adjusts the LayerNorm temperature based on the semantic incongruence of the prompt—relaxing it only when &#34;creative&#34; tasks are detected.
+2. **Apply to RLHF Models**: Replicate this intervention on instruction-tuned models (e.g., Llama-3-8B-Instruct) to see if relaxing LayerNorm can override RLHF-induced mode collapse.
+3. **Alternative Normalization**: Evaluate if architectural replacements like RMSNorm exhibit the same degree of creative suppression as standard LayerNorm.
+
+
+════════════════════════════════════════════════════════════════════════════════
+                            RESEARCH PLAN
+════════════════════════════════════════════════════════════════════════════════
+
+# Research Plan: LayerNorm and concept association in creative tasks
+
+## Research Question
+How does Layer Normalization (LayerNorm) contribute to the mode collapse of generative models in creative tasks, and does it suppress the expression of incongruent yet valid concept associations by reducing representation variance?
+
+## Background and Motivation
+
+### Why This Research Matters
+Generative AI models often produce outputs that are highly conventional, predictable, and aligned with human-intuitive modes, struggling with true creative divergence or incongruent concept association. Understanding the architectural drivers of this mode collapse is essential for building AI that can act as a true divergent thinker or creative collaborator, rather than just a statistical parrot.
+
+### Gap in Existing Work
+While recent work has investigated &#34;Attention Entropy Collapse&#34; and the variance paradox in AI (e.g., AI Prism framework), there is limited empirical analysis specifically isolating the effect of LayerNorm scaling on the semantic distance and diversity of concept associations during text generation. Most research treats LayerNorm purely as a training stabilizer without analyzing its continuous inference-time effect on creative semantic spaces.
+
+### Our Novel Contribution
+We propose a direct empirical measurement of representation variance before and after LayerNorm operations in a pre-trained language model, coupled with an inference-time intervention study. We will demonstrate how modulating LayerNorm scaling at inference affects output diversity, specifically evaluating if it &#34;un-collapses&#34; the latent space to allow more creative combinations in concept-to-text tasks.
+
+### Experiment Justification
+- **Experiment 1 (Observation)**: Analyze representation variance and attention entropy across layers for given concept sets. This is needed to establish whether LayerNorm demonstrably reduces the variance of semantic representations in practice.
+- **Experiment 2 (Intervention)**: Perform inference-time modulation of the LayerNorm scaling factor (e.g., increasing/decreasing variance artificially) and measure generated text diversity vs. quality. This proves the causal link between the normalization constraint and the suppression of creative variations.
+
+## Hypothesis Decomposition
+1. **H1**: LayerNorm operations systematically reduce the variance of hidden states, pulling divergent semantic representations toward a high-probability mean.
+2. **H2**: Relaxing LayerNorm constraints (via inference-time temperature scaling on the variance denominator) will increase the diversity (distinct n-grams, lower Self-BLEU) of generated text when prompted with disjoint concepts.
+
+## Proposed Methodology
+
+### Approach
+We will use a pre-trained small LLM (e.g., `gpt2` or `EleutherAI/pythia-14m` for fast experimentation) and the CommonGen dataset (concept association). We will hook into the LayerNorm modules to record activations and perform interventions. 
+
+### Experimental Steps
+1. **Environment Setup**: Load `gpt2`, `transformers`, and the CommonGen dataset subset.
+2. **Experiment 1 (Representation Tracking)**: Pass concept sets from CommonGen into the model. Hook into the `LayerNorm` modules of the transformer blocks. Measure the L2 norm, variance, and cosine similarity of tokens before and after normalization. 
+3. **Experiment 2 (LayerNorm Modulation)**: Modify the model&#39;s generation pipeline. Introduce a `gamma` or `temperature` parameter into the LayerNorm variance calculation (e.g., `x / sqrt(var * T + eps)`). Generate text for 50 CommonGen prompts at `T=1.0` (baseline), `T=0.5`, `T=2.0`.
+4. **Evaluation**: Measure distinct n-grams and text generation quality/perplexity for each temperature setting.
+
+### Baselines
+- **Baseline Model**: Unmodified `gpt2` generating text via standard ancestral sampling or temperature sampling (T=1.0). This represents the standard &#34;collapsed&#34; generation.
+
+### Evaluation Metrics
+- **Representation Variance**: Variance of hidden states across the sequence length.
+- **Lexical Diversity**: Distinct-1, Distinct-2, Distinct-3 n-gram ratios.
+- **Perplexity**: To measure the degradation of coherence. 
+
+### Statistical Analysis Plan
+- We will compute paired t-tests comparing the lexical diversity of baseline vs. modified LayerNorm generations across the 50-100 prompts.
+- Significance level: alpha = 0.05.
+
+## Expected Outcomes
+We expect that modifying the LayerNorm variance scaling will &#34;unfreeze&#34; the model, leading to higher Distinct-N scores, indicating broader exploration of the latent space (more creative/divergent text), albeit with a corresponding increase in perplexity (lower grammatical coherence).
+
+## Timeline and Milestones
+1. **Phase 2 (Setup)**: Environment and dataset loading (15 mins).
+2. **Phase 3 (Implementation)**: Write hooking and intervention code for PyTorch transformer (30 mins).
+3. **Phase 4 (Experimentation)**: Run experiments and collect metrics (30 mins).
+4. **Phase 5 (Analysis)**: Calculate diversity and variance statistics (15 mins).
+5. **Phase 6 (Documentation)**: Write final REPORT.md and README.md (30 mins).
+
+## Potential Challenges
+- Intervening on LayerNorm might immediately break the model into producing gibberish. We will use a soft modulation strategy (e.g., small shifts in T from 0.8 to 1.2) rather than completely disabling it.
+- Measuring semantic diversity is hard; we&#39;ll rely on distinct n-grams as a robust proxy for generation collapse.
+
+## Success Criteria
+The research will be successful if we can quantify the change in variance across LayerNorm steps and demonstrate a statistically significant shift in generation diversity when LayerNorm constraints are modified.
+
+
+════════════════════════════════════════════════════════════════════════════════
+                          LITERATURE REVIEW
+════════════════════════════════════════════════════════════════════════════════
+
+# Literature Review: LayerNorm and Concept Association in Creative Tasks
+
+## Research Area Overview
+The relationship between normalization layers (LayerNorm, RMSNorm) and the generative diversity of Large Language Models (LLMs) is a critical area for understanding why models often &#34;collapse&#34; onto high-probability, conventional outputs. Current research suggests that while normalization is essential for training stability, it may contribute to a reduction in the &#34;tail&#34; of the representation distribution, potentially suppressing creative or incongruent concept associations.
+
+## Key Papers
+
+### Paper 1: Layer Normalization (2016)
+- **Authors**: Jimmy Lei Ba, Jamie Ryan Kiros, Geoffrey E. Hinton
+- **Key Contribution**: Introduced LayerNorm as a method to stabilize the hidden state dynamics in neural networks, particularly RNNs and Transformers.
+- **Methodology**: Normalizes the summed inputs to the neurons in a layer using the mean and variance across the layer.
+- **Relevance**: Provides the fundamental mechanism under study. It re-centers and re-scales activations, which may inadvertently &#34;smooth out&#34; unique or unconventional signals.
+
+### Paper 2: A Comprehensive Study of Decoder-Only LLMs for Text-to-Image Generation (2025)
+- **Authors**: Wang et al.
+- **Key Contribution**: Found that using **layer-normalized averaging across all layers** significantly improves alignment with complex prompts.
+- **Results**: Suggests that LayerNorm helps &#34;pin&#34; representations to high-probability, well-aligned semantic concepts.
+- **Relevance**: This alignment, while good for accuracy, might be the same mechanism that suppresses &#34;creative&#34; (misaligned but interesting) associations.
+
+### Paper 3: The Variance Paradox: How AI Reduces Diversity but Increases Novelty (2025)
+- **Authors**: Bijean Ghafouri
+- **Key Contribution**: Introduced the **&#34;AI Prism&#34;** framework.
+- **Key Finding**: AI systems compress informational variance through statistical optimization. While this reduces diversity, it can create a &#34;Paradoxical Bridge&#34; for novelty through recombinant innovation.
+- **Relevance**: Directly supports the hypothesis that optimization (supported by LayerNorm) leads to variance compression/collapse.
+
+### Paper 4: Stabilizing Transformer Training by Preventing Attention Entropy Collapse (2023)
+- **Authors**: Zhai et al.
+- **Key Finding**: Identified **Attention Entropy Collapse**, where models focus on very few tokens, leading to instability and low-diversity representations.
+- **Methodology**: Shows that LayerNorm masks but does not solve the root cause of this collapse (unchecked weight growth).
+- **Relevance**: Connects normalization to the &#34;sharpness&#34; or &#34;flatness&#34; of the model&#39;s attention, which is the primary mechanism for concept association.
+
+## Common Methodologies
+- **Ablation Studies**: Comparing model performance with and without LayerNorm (or variants like RMSNorm, QK LayerNorm).
+- **Representation Analysis**: Measuring the variance and entropy of latent embeddings (Representation Collapse).
+- **Creative Benchmarking**: Using tasks like creative writing or divergent thinking to measure output diversity.
+
+## Standard Baselines
+- **Vanilla Transformer (GPT-style)**: Standard decoder-only architecture with Pre-LN or Post-LN.
+- **RMSNorm**: A common variant used in Llama/Mistral models.
+- **QK LayerNorm**: A mitigation strategy for entropy collapse.
+
+## Evaluation Metrics
+- **Attention Entropy**: Measures the spread of attention weights.
+- **Divergent Thinking Scores**: Quantifying the variety and novelty of generated ideas.
+- **KL Divergence**: Comparing generated distributions to &#34;ground truth&#34; or &#34;creative&#34; distributions.
+- **Fid (for images)** / **Rouge/Self-BLEU (for text)**: Standard diversity/quality metrics.
+
+## Gaps and Opportunities
+- **Mechanism of suppression**: Exactly HOW does LayerNorm&#39;s scaling effect interact with the semantic &#34;distance&#34; between concepts in creative prompts?
+- **Layer-wise contribution**: Do normalization layers in earlier vs. later blocks have different impacts on concept association?
+- **Creative &#34;Unfreezing&#34;**: Can we dynamically adjust LayerNorm parameters during inference to &#34;un-collapse&#34; the model for creative tasks?
+
+## Recommendations for Our Experiment
+1. **Primary Datasets**: `CommonGen` (concept association) and `TinyStories` (creative generation).
+2. **Baseline Methods**: Compare standard LayerNorm models with variants that prevent entropy collapse (e.g., QK LayerNorm) or implement &#34;Verbalized Sampling&#34; to explore the tails.
+3. **Evaluation**: Measure Attention Entropy and Representation Variance across different tasks (creative vs. conventional).
+
+
+════════════════════════════════════════════════════════════════════════════════
+                          PAPER REQUIREMENTS
+════════════════════════════════════════════════════════════════════════════════
+
+Generate a complete academic paper with the following structure:
+
+1. TITLE
+   - Clear, specific, informative
+   - Should convey main finding or contribution
+
+2. AUTHOR
+   - Use this exact author line in the \author{} block: Xiaoyan Bai and NeuriCo
+
+3. ABSTRACT (150-250 words)
+   - Problem statement
+   - Approach
+   - Key results
+   - Significance
+
+4. INTRODUCTION
+   - Research problem and motivation
+   - Gap in existing work
+   - Our contribution (be specific)
+   - Paper organization
+
+5. RELATED WORK
+   - Organized by theme/approach
+   - Position our work relative to prior work
+   - Cite papers from literature review
+
+6. METHODOLOGY
+   - Clear description of approach
+   - Experimental setup
+   - Datasets used
+   - Evaluation metrics
+   - Baselines
+
+7. RESULTS
+   - Present results with tables and figures
+   - Statistical analysis
+   - Comparison to baselines
+   - Ablation studies (if applicable)
+
+8. DISCUSSION
+   - Interpretation of results
+   - Limitations
+   - Broader implications
+
+9. CONCLUSION
+   - Summary of contributions
+   - Key findings
+   - Future work
+
+10. REFERENCES
+   - BibTeX format
+   - All cited papers
+
+════════════════════════════════════════════════════════════════════════════════
+                          OUTPUT FORMAT
+════════════════════════════════════════════════════════════════════════════════
+
+Create a MODULAR LaTeX project with the following directory structure:
+
+paper_draft/
+├── main.tex              # Main file that imports all sections
+├── references.bib        # BibTeX references
+├── sections/
+│   ├── abstract.tex      # Abstract content
+│   ├── introduction.tex  # Introduction section
+│   ├── related_work.tex  # Related work section
+│   ├── methodology.tex   # Methodology section
+│   ├── results.tex       # Results section
+│   ├── discussion.tex    # Discussion section
+│   └── conclusion.tex    # Conclusion section
+├── figures/              # Directory for any generated figures
+├── tables/               # Directory for complex standalone tables
+└── appendix/             # Directory for appendix sections (if needed)
+
+INSTRUCTIONS:
+1. First, create the directory structure above (mkdir -p paper_draft/sections paper_draft/figures paper_draft/tables paper_draft/appendix)
+2. Write main.tex using the EXACT preamble for NEURIPS:
+
+   \documentclass{article}
+   \usepackage[final]{neurips_2025}  % NEURIPS style (neurips_2025.sty is in paper_draft/)
+   \usepackage[hidelinks]{hyperref}  % REQUIRED: clickable links
+   \usepackage{booktabs}  % REQUIRED: professional tables
+   \usepackage{graphicx}
+   \usepackage{amsmath,amssymb}
+
+   % Import command files
+   \input{commands/math}
+   \input{commands/general}
+   \input{commands/macros}
+
+   % Use this bibliography style:
+   \bibliographystyle{plainnat}
+
+   \author{Xiaoyan Bai and NeuriCo}
+
+   - Use \input{sections/...} to include each section
+   - Use \bibliography{references} for references
+3. Write each section file with COMPLETE content (no placeholders)
+4. Each section file should include its \section{} command
+5. Write references.bib with all citations in BibTeX format
+6. After writing all files, compile the paper:
+   cd paper_draft && pdflatex -interaction=nonstopmode main.tex && bibtex main && pdflatex -interaction=nonstopmode main.tex && pdflatex -interaction=nonstopmode main.tex
+
+This modular structure allows humans to easily:
+- Edit individual sections without navigating a large file
+- Track changes per section
+- Reuse sections across different paper versions
+
+════════════════════════════════════════════════════════════════════════════════
+                          QUALITY REQUIREMENTS
+════════════════════════════════════════════════════════════════════════════════
+
+- Academic tone throughout
+- All claims must be supported by data from the experiment report
+- Proper citations using \cite{} commands
+- Clear figures and tables with proper captions
+- NO placeholder text - every section must have real content
+- The paper MUST compile without errors
+- If compilation fails, debug and fix the LaTeX errors
+
+════════════════════════════════════════════════════════════════════════════════
+                          LAB WRITING STYLE
+════════════════════════════════════════════════════════════════════════════════
+
+Follow these lab-specific conventions to match our paper style:
+
+1. LANGUAGE STYLE:
+   - Use active voice: "We propose", "We examine", "We focus on"
+   - Be direct and confident: "Our main question is...", "We hypothesize that..."
+   - State things clearly and simply - prefer plain language over jargon
+   - Use bold questions as paragraph organizers: {\bf what is X?}
+   - Include specific quantitative claims: "8.97% over baseline"
+   - Avoid fancy wording: "utilize" → "use", "facilitate" → "help"
+
+2. INTRODUCTION STRUCTURE:
+   - Engaging hook (get to the point quickly)
+   - Problem importance
+   - Gap identification
+   - Your approach with method figure reference
+   - Quantitative preview of results
+   - Contribution bullets (3-4 items, action verbs)
+
+3. CONTRIBUTION LISTS:
+   \begin{itemize}[leftmargin=*,itemsep=0pt,topsep=0pt]
+       \item We propose...
+       \item We conduct...
+       \item We complement...
+   \end{itemize}
+
+4. MODULAR COMMANDS STRUCTURE:
+   Command templates are pre-copied to paper_draft/commands/:
+   - math.tex: Math notation macros
+   - general.tex: Formatting macros
+   - macros.tex: Project-specific term definitions (customize this for your paper)
+
+   In main.tex, include:
+   \input{commands/math}
+   \input{commands/general}
+   \input{commands/macros}
+
+5. REFERENCE CONVENTIONS:
+   Use reference macros from math.tex:
+   - \figref{fig:name} for "figure 1" (lowercase, in-sentence)
+   - \Figref{fig:name} for "Figure 1" (capitalized, start of sentence)
+   - \secref{sec:name} for "section 2"
+
+6. TEXT FORMATTING:
+   - Use \para{Header text} for bold paragraph headers
+   - Define method/dataset names with \textsc and \xspace:
+     \newcommand{\methodname}{\textsc{MethodName}\xspace}
+
+7. TABLE FORMATTING:
+   - Use booktabs package (no vertical lines)
+   - Use \resizebox{\textwidth}{!}{...} for wide tables
+   - Use @{} to remove padding at table edges
+   - Use \cmidrule(lr){x-y} for sub-headers
+   - Use \textsc{} for dataset/method names in headers
+   - Bold best results with {\bf ...}
+
+8. FIGURE FORMATTING:
+   - Use 0.32\textwidth for 3-column subfigures
+   - Use 0.95\linewidth for full-width figures
+   - Use \input{figures/legend} for shared legends
+   - Write self-contained captions explaining key observations
+
+9. RESULTS PRESENTATION:
+   - Define \increase and \decrease for colored arrows (green up, red down)
+   - Bold best results in tables
+   - Report confidence intervals when available
+
+10. ALGORITHM STYLING:
+    - Use algpseudocode with [noend]
+    - Use \triangleright for comments
+
+11. HYPERLINKS (REQUIRED):
+    - Always use \usepackage[hidelinks]{hyperref} or with colored links
+    - All citations, section refs, figure refs, table refs must be clickable
+    - This is essential for reader navigation
+
+════════════════════════════════════════════════════════════════════════════════
+                          WORKFLOW: REVIEW AND REFLECT
+════════════════════════════════════════════════════════════════════════════════
+
+Before calling finish, you MUST complete these review steps:
+
+1. REVIEW RESOURCES (at the start):
+   - Read .gemini/skills/paper-writer/SKILL.md for detailed guidance
+   - Study templates/paper_writing/lab_style_guide.md for style conventions
+   - Browse paper_examples/ for formatting and language patterns
+
+2. SELF-REFLECTION (before finishing):
+   After writing all sections, review your work against these criteria:
+
+   LANGUAGE CHECK:
+   - [ ] Is the writing clear and jargon-free?
+   - [ ] Are claims specific with quantitative support?
+   - [ ] Is active voice used throughout?
+
+   FORMATTING CHECK:
+   - [ ] Does main.tex include \input{commands/math}, \input{commands/general}, \input{commands/macros}?
+   - [ ] Is hyperref package included for clickable references?
+   - [ ] Do tables use booktabs (no vertical lines)?
+   - [ ] Are best results bolded in tables?
+   - [ ] Are figures/tables properly captioned?
+
+   STRUCTURE CHECK:
+   - [ ] Does introduction follow: hook → importance → gap → approach → preview → contributions?
+   - [ ] Are contribution bullets specific with action verbs?
+   - [ ] Does the paper compile without errors?
+
+3. FIX ISSUES:
+   - Address any issues found in the self-reflection
+   - Re-compile and verify the PDF looks correct
+
+Only after completing this review should you consider the paper finished.

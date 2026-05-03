@@ -1,0 +1,20 @@
+\section{Introduction}
+\label{sec:intro}
+
+Modern generative models are remarkably capable of following instructions, yet they frequently suffer from a persistent "mode collapse" when tasked with creative or divergent thinking. When prompted to associate disparate concepts, models often gravitate toward the most conventional and statistically frequent paths, failing to explore the richer, more incongruent tails of the semantic distribution. {\bf Why does this collapse happen?} While much attention has been paid to sampling strategies and training objectives, the mechanical impact of standard architectural components on representation variance remains under-explored.
+
+Establishing the drivers of this collapse is critical for building AI that can serve as a true creative collaborator rather than a statistical parrot. The ability to associate seemingly unrelated concepts is a hallmark of human creativity, yet optimization for accuracy often necessitates the reduction of informational variance. As models are scaled and aligned, they become increasingly "safe" and predictable, potentially at the cost of the very variance that enables creative divergence.
+
+Previous work has identified "Attention Entropy Collapse" \cite{zhai2023stabilizing} and the broader "Variance Paradox" in AI \cite{ghafouri2025variance}, where optimization reduces diversity even as it increases perceived novelty. However, there is a significant gap in our understanding of how \lnorm \cite{ba2016layer}---a ubiquitous stabilizer in Transformer architectures---directly influences the semantic distance and diversity of concept associations during inference. Specifically, it remains unclear whether the rigid unit-variance constraint imposed by \lnorm at every layer forcefully erases the magnitude of divergence between incongruent concepts.
+
+We propose a direct investigation into the effect of \lnorm on representation variance and lexical diversity. We first quantify the massive variance compression that occurs within the Transformer blocks of \dgpt during concept-to-text tasks. We then introduce \lnmod, an intervention that allows us to relax the normalization constraint by applying temperature scaling to the variance calculation. By modulating this constraint at inference time, we can observe the direct impact of representation variance on the model's ability to generate diverse text.
+
+Our findings demonstrate that relaxing \lnorm constraints by a small margin ($T=0.95$) leads to a measurable increase in lexical diversity, with Distinct-1 and Distinct-2 scores improving by over 4\% and 3\% respectively. This confirms that \lnorm acts as a mechanical suppressor of creative variation.
+
+Our main contributions are as follows:
+\begin{itemize}[leftmargin=*,itemsep=0pt,topsep=0pt]
+    \item We empirically quantify the degree of variance compression in Transformer models, showing that \lnorm reduces representation variance from $\sim186.5$ to $1.0$ at every layer.
+    \item We propose \lnmod, a novel inference-time intervention that modulates the normalization constraint via temperature scaling.
+    \item We conduct a systematic evaluation on the \commongen dataset, demonstrating that relaxing \lnorm constraints directly improves the lexical diversity of generated outputs.
+    \item We provide evidence that \lnorm contributes to mode collapse by "pinning" representations to high-probability modes, thereby suppressing incongruent concept associations.
+\end{itemize}

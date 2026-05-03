@@ -1,0 +1,18 @@
+\section{Discussion}
+\label{sec:discussion}
+
+The results provide strong support for the hypothesis that \lnorm acts as a mechanical constraint on generative diversity. By forcing all internal representations to conform to a unit variance sphere, the model loses the ability to differentiate the "intensity" of incongruent concepts. This "averaging" of concept geometry pulls divergent paths back toward high-probability modes, contributing to the observed mode collapse in creative tasks.
+
+When we relax this constraint using \lnmod ($T=0.95$), we essentially reduce the magnitude of the denominator in the normalization formula. This allows the normalized vectors to retain a larger norm, which in turn means that the subsequent attention mechanisms and feed-forward networks are hit with slightly more varied signals. These higher-magnitude signals push the model to explore further into the tails of its learned distribution, resulting in the measured increase in lexical diversity.
+
+However, this intervention is delicate. As seen with $T=1.05$, and in early pilot tests with more aggressive scaling (\eg $T=0.5$ or $T=2.0$), pushing the model too far out-of-distribution (OOD) rapidly destroys its ability to generate coherent language. The model is trained to expect unit-variance signals; even small deviations can disrupt the delicate balance required for structural cohesion.
+
+\para{Limitations.}
+\begin{itemize}[leftmargin=*,itemsep=0pt,topsep=0pt]
+    \item {\bf Model Size:} Our experiments were conducted on \dgpt, which is a relatively small model. Modern LLMs with billions of parameters and extensive alignment training (like \llama) may have different tolerances for variance scaling.
+    \item {\bf Metric Validity:} While Distinct-N scores are robust proxies for lexical diversity, they do not guarantee {\em semantic} creativity or the logical validity of concept associations. A model could generate a diverse string of words that makes no sense.
+    \item {\bf Brittleness:} Modifying normalization weights post-training is an OOD intervention. Future work should explore whether training models with more flexible normalization constraints can lead to inherently more creative systems.
+\end{itemize}
+
+\para{Broader Implications.}
+These findings suggest that "AI creativity" is not just a matter of prompting or sampling, but is deeply tied to the architectural stabilization choices made during model design. Dynamically tuning normalization parameters based on the detected "creativity requirement" of a prompt could be a powerful new technique for controlling LLM behavior.

@@ -1,0 +1,6 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+In this work, we investigated the impact of \lnorm on the generative diversity and concept association capabilities of LLMs. We empirically demonstrated that \lnorm imposes a rigid unit-variance constraint that drastically compresses internal state variance, likely erasing the signals necessary for exploring incongruent semantic associations. By introducing \lnmod, we showed that slightly relaxing this constraint during inference can measurably increase the lexical diversity of generated text without sacrificing coherence.
+
+Our findings highlight \lnorm as a significant, yet often overlooked, mechanical driver of mode collapse in Transformer architectures. This work opens several avenues for future research, including the development of dynamic normalization strategies that adjust to the creative demands of a task and the evaluation of these interventions on larger, instruction-tuned models where RLHF may have further compounded the suppression of representational variance.

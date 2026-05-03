@@ -1,0 +1,14 @@
+\section{Related Work}
+\label{sec:related}
+
+\para{Layer Normalization and Stability.}
+\lnorm was introduced by \citet{ba2016layer} to stabilize the hidden state dynamics in deep neural networks. By normalizing inputs across the feature dimension, it ensures that the mean and variance of activations remain consistent, which is essential for training deep Transformers. While \lnorm is effective for stabilization, recent work suggests that it may inadvertently "pin" representations to high-probability semantic concepts \cite{wang2025comprehensive}. Our work builds on this by examining the inference-time impact of this stabilization on creative divergence.
+
+\para{Variance Compression and Mode Collapse.}
+The "AI Prism" framework proposed by \citet{ghafouri2025variance} suggests that AI systems naturally compress informational variance through statistical optimization. This compression is linked to mode collapse, where models fail to generate diverse outputs. In the context of creative tasks, this means that incongruent or unconventional associations are suppressed in favor of high-probability modes. We hypothesize that \lnorm is a primary mechanical driver of this compression at the architectural level.
+
+\para{Attention Entropy and Representation Collapse.}
+\citet{zhai2023stabilizing} identified "Attention Entropy Collapse" as a phenomenon where Transformers focus on a very small number of tokens, leading to low-diversity representations. They showed that while \lnorm can mask the symptoms of this collapse, it does not necessarily solve the underlying reduction in representational entropy. Our study complements this by directly modulating the variance constraint within the \lnorm operation itself to see if it can "un-collapse" the latent space during generation.
+
+\para{Creative Concept Association.}
+Tasks like concept-to-text generation (\eg \commongen \cite{lin2020commongen}) require the model to find coherent ways to link disparate ideas. This is a standard benchmark for evaluating the commonsense and creative reasoning of LLMs. Previous work has often focused on decoding strategies (like temperature sampling or top-p) to increase diversity. In contrast, our approach intervenes at the architectural level, modifying the internal normalization dynamics that precede the final softmax layer.

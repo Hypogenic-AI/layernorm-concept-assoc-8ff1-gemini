@@ -1,0 +1,27 @@
+{
+  "success": true,
+  "stages": {
+    "resource_finder": {
+      "success": true,
+      "completion_marker": "/workspaces/layernorm-concept-assoc-8ff1-gemini/.resource_finder_complete",
+      "outputs": {
+        "literature_review": "/workspaces/layernorm-concept-assoc-8ff1-gemini/literature_review.md",
+        "resources_catalog": "/workspaces/layernorm-concept-assoc-8ff1-gemini/resources.md",
+        "papers_dir": "/workspaces/layernorm-concept-assoc-8ff1-gemini/papers",
+        "datasets_dir": "/workspaces/layernorm-concept-assoc-8ff1-gemini/datasets",
+        "code_dir": "/workspaces/layernorm-concept-assoc-8ff1-gemini/code"
+      },
+      "log_file": "/workspaces/layernorm-concept-assoc-8ff1-gemini/logs/resource_finder_gemini.log",
+      "transcript_file": "/workspaces/layernorm-concept-assoc-8ff1-gemini/logs/resource_finder_gemini_transcript.jsonl",
+      "elapsed_time": 773.7637875080109
+    },
+    "experiment_runner": {
+      "success": true,
+      "return_code": 0,
+      "elapsed_time": 473.98186326026917,
+      "log_file": "/workspaces/layernorm-concept-assoc-8ff1-gemini/logs/execution_gemini.log",
+      "transcript_file": "/workspaces/layernorm-concept-assoc-8ff1-gemini/logs/execution_gemini_transcript.jsonl"
+    }
+  },
+  "work_dir": "/workspaces/layernorm-concept-assoc-8ff1-gemini"
+}

@@ -1,0 +1,39 @@
+\section{Methodology}
+\label{sec:method}
+
+Our study investigates the mechanical effect of \lnorm on concept representation and generation diversity through two main experiments.
+
+\subsection{Representation Tracking (Experiment 1)}
+We first aim to quantify the degree of variance compression imposed by \lnorm. We use \dgpt \cite{radford2019language}, a standard decoder-only Transformer, as our base model. We hook into every \lnorm module within the 6 transformer blocks. For a set of prompts from the \commongen dataset \cite{lin2020commongen}, we record the variance of the hidden states $\vh$ immediately before and after the normalization operation:
+\begin{equation}
+    \text{Var}(\vh) = \frac{1}{d} \sum_{i=1}^d (h_i - \mu)^2
+\end{equation}
+where $d$ is the hidden dimension and $\mu$ is the mean of the hidden states across the feature dimension.
+
+\subsection{Inference-Time LayerNorm Modulation (Experiment 2)}
+To test the causal link between variance compression and mode collapse, we replace the standard \lnorm modules with \lnmod. Standard \lnorm calculates the normalized output $\hat{\vh}$ as:
+\begin{equation}
+    \hat{\vh} = \frac{\vh - \mu}{\sqrt{\text{Var}(\vh) + \epsilon}} \cdot \gamma + \beta
+\end{equation}
+where $\gamma$ and $\beta$ are learned parameters and $\epsilon$ is a small constant for numerical stability.
+
+In \lnmod, we introduce a temperature scaling factor $T$ to the variance before taking the square root:
+\begin{equation}
+    \hat{\vh}_T = \frac{\vh - \mu}{\sqrt{\text{Var}(\vh) \times T + \epsilon}} \cdot \gamma + \beta
+\end{equation}
+\para{Modulation Strategies.}
+\begin{itemize}[leftmargin=*,itemsep=0pt,topsep=0pt]
+    \item $T=1.0$: Standard \lnorm (Baseline).
+    \item $T=0.95$: Relaxed variance constraint. The denominator is smaller, allowing the normalized output $\hat{\vh}_T$ to retain slightly higher magnitude and variance.
+    \item $T=1.05$: Tightened variance constraint. Compresses the output further.
+\end{itemize}
+
+\subsection{Experimental Setup}
+\para{Model and Data.} We use the pre-trained \dgpt model from HuggingFace Transformers. We evaluate the model on 20 prompts sampled from the \commongen dataset. These prompts consist of sets of concepts (\eg "dog", "frisbee", "catch") that the model must associate into a coherent sentence.
+
+\para{Evaluation Metrics.} We measure the lexical diversity of the generated text using:
+\begin{itemize}[leftmargin=*,itemsep=0pt,topsep=0pt]
+    \item {\bf Distinct-1 (Dist-1):} Ratio of unique unigrams to total unigrams.
+    \item {\bf Distinct-2 (Dist-2):} Ratio of unique bigrams to total bigrams.
+\end{itemize}
+Higher Distinct-N scores indicate greater lexical exploration and less repetitive/conventional text generation. We also perform qualitative inspection to ensure that the generated text remains coherent.
